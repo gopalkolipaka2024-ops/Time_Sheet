@@ -23,9 +23,9 @@ after(async () => {
   await server.close();
 });
 
-async function openApp({ onboard = true, viewport } = {}) {
+async function openApp({ onboard = true, viewport, device = 'iPhone 13' } = {}) {
   const ctx = await browser.newContext({
-    ...devices['iPhone 13'],
+    ...devices[device],
     ...(viewport ? { viewport } : {}),
     timezoneId: 'America/New_York',
     locale: 'en-US'
@@ -271,6 +271,41 @@ test('message report has name, period, days, reimbursements and grand total', as
     assert.ok(report.includes(expected), `report includes "${expected}"\n---\n${report}`);
   }
   await close(app);
+});
+
+test('WhatsApp Business: share sheet on iPhone, direct app link on Android', async () => {
+  // iPhone: the button opens the system share sheet (which lists WhatsApp Business)
+  const ios = await openApp();
+  await ios.page.evaluate(() => {
+    window.__shared = [];
+    navigator.share = data => { window.__shared.push(data); return Promise.resolve(); };
+  });
+  await logShift(ios.page, 0);
+  await ios.page.click('#sendBtn');
+  await ios.page.waitForSelector('#shareOverlay.show');
+  await ios.page.click('#shareWABiz');
+  await ios.page.waitForFunction(() => window.__shared.length === 1);
+  const shared = await ios.page.evaluate(() => window.__shared[0]);
+  assert.match(shared.text, /💵 GRAND TOTAL: \$170\.00/);
+  // and from the View link tab
+  await ios.page.click('#shareMode [data-mode=link]');
+  await ios.page.waitForFunction(() => document.querySelector('#linkOpen').getAttribute('href').includes('#v='));
+  await ios.page.click('#linkWABiz');
+  await ios.page.waitForFunction(() => window.__shared.length === 2);
+  assert.match((await ios.page.evaluate(() => window.__shared[1])).text, /View it here \(read-only\): http/);
+  await close(ios);
+
+  // Android: the link opens the WhatsApp Business app, falling back to wa.me
+  const android = await openApp({ device: 'Pixel 7' });
+  await logShift(android.page, 0);
+  await android.page.click('#sendBtn');
+  await android.page.waitForSelector('#shareOverlay.show');
+  const href = await android.page.getAttribute('#shareWABiz', 'href');
+  assert.ok(href.startsWith('intent://send?text='), href);
+  assert.ok(href.includes('package=com.whatsapp.w4b'), href);
+  assert.ok(href.includes('S.browser_fallback_url=' + encodeURIComponent('https://wa.me/?text=')), href);
+  assert.match(decodeURIComponent(href), /GRAND TOTAL: \$170\.00/);
+  await close(android);
 });
 
 test('page image is generated for sharing', async () => {

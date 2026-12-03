@@ -4,6 +4,14 @@ All notable changes to Timesheet. Versions follow [semantic versioning](https://
 the app version lives in `package.json`, `index.html` (`APP_VERSION`) and `sw.js` (`VERSION`), and
 `npm run check` fails if they differ.
 
+## 2.3.0 — 2026-12-03
+
+### Added
+- **WhatsApp Business** button next to WhatsApp, for both 💬 Message and 🔗 View link.
+  On Android it opens WhatsApp Business directly with the timesheet filled in (falling back to WhatsApp if
+  it isn't installed). On iPhone it opens the share sheet, where WhatsApp Business is listed; inside an
+  embedded viewer the text is copied so it can be pasted into WhatsApp Business.
+
 ## 2.2.0 — 2026-11-16
 
 ### Added
